@@ -1,0 +1,72 @@
+name: Classify existing public products
+on:
+  push:
+    branches: [reizo-v2]
+    paths: ['.github/workflows/classify-public-products.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reizo-public-import
+  cancel-in-progress: false
+jobs:
+  classify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test classifier and read existing public rows
+        run: |
+          PYTHONPATH=scripts python3 - <<'PY'
+          from classify_public import classify
+          assert classify({'categories_tags':['en:beverages','en:beers']},'X')[0]=='酒類'
+          assert classify({},'ポテトチップス')[0]=='お菓子・デザート'
+          assert classify({},'牛乳')[0]=='乳製品・卵'
+          assert classify({},'xyz')[0]=='未分類'
+          import os,json,urllib.request
+          root='/accounts/'+os.environ['CLOUDFLARE_ACCOUNT_ID']+'/d1/database'
+          def api(path,body=None):
+              req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,data=json.dumps(body).encode() if body else None,headers={'Authorization':'Bearer '+os.environ['CLOUDFLARE_API_TOKEN'],'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=60) as r:d=json.load(r)
+              assert d['success']
+              return d['result']
+          db=next(d for d in api(root+'?name=reizo-products') if d['name']=='reizo-products')
+          rows=[];cursor=''
+          while True:
+              batch=api(root+'/'+db['uuid']+'/query',{'sql':'SELECT jan,name,category FROM public_products WHERE jan>? ORDER BY jan LIMIT 500','params':[cursor]})[0]['results']
+              rows.extend(batch)
+              if len(batch)<500:break
+              cursor=batch[-1]['jan']
+          assert 0<len(rows)<=10000
+          print('Existing public rows:',len(rows))
+          json.dump(rows,open('existing.json','w'),ensure_ascii=False)
+          PY
+      - name: Retrieve official metadata and classify
+        run: |
+          curl --fail --location --retry 2 'https://huggingface.co/datasets/openfoodfacts/openfoodfacts-jsonl-export/resolve/main/openfoodfacts-products.jsonl.gz' -o /tmp/off.jsonl.gz
+          python3 scripts/classify_public.py /tmp/off.jsonl.gz existing.json categories.sql categories.json
+          python3 - <<'PY'
+          import sqlite3,json
+          d=sqlite3.connect(':memory:')
+          d.execute('CREATE TABLE public_products(jan TEXT PRIMARY KEY,name TEXT,category TEXT)')
+          rows=json.load(open('existing.json'))
+          d.executemany('INSERT INTO public_products VALUES (?,?,?)',[(r['jan'],r['name'],r['category']) for r in rows])
+          d.executescript(open('categories.sql').read())
+          assert d.execute("SELECT COUNT(*) FROM public_products WHERE category IS NULL OR category=''").fetchone()[0]==0
+          assert d.execute('SELECT COUNT(*) FROM public_products').fetchone()[0]==len(rows)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-category-analysis-odbl
+          path: |
+            categories.json
+            categories.sql
+            scripts/OFF-IMPORT.md
+          retention-days: 90
+      - name: Save categories and verify actual counts
+        run: |
+          npx --yes wrangler@4 d1 execute reizo-products --remote --file=categories.sql
+          npx --yes wrangler@4 d1 execute reizo-products --remote --command="SELECT category, COUNT(*) AS n FROM public_products GROUP BY category ORDER BY n DESC"
