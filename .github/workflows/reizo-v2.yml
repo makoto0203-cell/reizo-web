@@ -1,0 +1,15 @@
+name: REIZO v2 checks
+on:
+  push:
+    branches: [reizo-v2]
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check v2/app.js && node --check v2/model.js && node --check v2/sw.js
+      - run: node tests/reizo-v2.mjs
