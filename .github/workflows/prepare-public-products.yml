@@ -1,0 +1,17 @@
+name: Prepare public product import
+on:
+  workflow_dispatch:
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl --fail --location --retry 2 https://static.openfoodfacts.org/data/openfoodfacts-products.jsonl.gz -o /tmp/off.jsonl.gz
+          python3 scripts/import_off.py /tmp/off.jsonl.gz seed.sql
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-food-facts-japan-sql
+          path: |
+            seed.sql
+            scripts/OFF-IMPORT.md
