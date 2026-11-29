@@ -7,7 +7,9 @@ export async function onRequest({request,env}){
    const jan=new URL(request.url).searchParams.get('jan');
    if(!jan||!isValidJan(jan))return json({error:'invalid JAN'},400);
    const product=await env.DB.prepare('SELECT jan,name,category FROM products WHERE jan=?').bind(jan).first();
-   return json({product:product||null});
+   if(product)return json({product,source:'reizo'});
+   const publicProduct=await env.DB.prepare('SELECT jan,name,category FROM public_products WHERE jan=?').bind(jan).first();
+   return json({product:publicProduct||null,source:publicProduct?'openfoodfacts':null});
   }
   if(request.method==='POST'){
    if(request.headers.get('Origin')!==new URL(request.url).origin)return json({error:'origin'},403);

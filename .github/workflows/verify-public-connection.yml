@@ -1,0 +1,42 @@
+name: Verify public product connection
+on:
+  push:
+    branches: [reizo-v2]
+    paths: ['.github/workflows/verify-public-connection.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Read real public product and verify deployed API
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          python3 - <<'PY'
+          import os,json,urllib.request,time
+          def api(path,body=None):
+              req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,data=json.dumps(body).encode() if body else None,headers={'Authorization':'Bearer '+os.environ['CF_TOKEN'],'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=30) as r:d=json.load(r)
+              assert d['success']
+              return d['result']
+          root='/accounts/'+os.environ['CF_ACCOUNT']+'/d1/database'
+          db=next(d for d in api(root+'?name=reizo-products') if d['name']=='reizo-products')
+          def query(sql):return api(root+'/'+db['uuid']+'/query',{'sql':sql})[0]['results']
+          count=query('SELECT COUNT(*) AS n FROM public_products')[0]['n']
+          product=query('SELECT jan,name,category FROM public_products WHERE jan NOT IN (SELECT jan FROM products) ORDER BY jan LIMIT 1')[0]
+          print('Public product count:',count,flush=True)
+          print('Test JAN:',product['jan'],flush=True)
+          for i in range(12):
+              try:
+                  with urllib.request.urlopen('https://reizo-v2.pages.dev/api/products?jan='+product['jan'],timeout=15) as r:d=json.load(r)
+                  with urllib.request.urlopen('https://reizo-v2.pages.dev/api/public-products',timeout=15) as r:e=json.load(r)
+                  if d.get('source')=='openfoodfacts' and d.get('product')==product and e.get('license')=='ODbL 1.0' and any(x['jan']==product['jan'] for x in e['products']):
+                      print('LIVE API VERIFIED:',json.dumps(product,ensure_ascii=False),flush=True)
+                      break
+              except Exception:pass
+              time.sleep(10)
+          else:raise SystemExit('Live deployment not verified')
+          PY
