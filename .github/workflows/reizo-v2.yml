@@ -11,5 +11,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --check v2/scanner.js && node --check v2/app.js && node --check v2/model.js && node --check v2/sw.js && node --check functions/api/products.js && node --check functions/api/public-products.js
-      - run: node tests/scanner.mjs && node tests/reizo-v2.mjs && node tests/products-api.mjs && python3 tests/import_off_test.py
+      - run: node --check v2/inventory.js && node --check v2/scanner.js && node --check v2/app.js && node --check v2/model.js && node --check v2/sw.js && node --check functions/api/products.js && node --check functions/api/public-products.js
+      - run: node tests/inventory.mjs && node tests/scanner.mjs && node tests/reizo-v2.mjs && node tests/products-api.mjs && python3 tests/import_off_test.py
