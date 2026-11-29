@@ -16,6 +16,19 @@ RULES=[
 def norm(v):return unicodedata.normalize('NFKC',str(v or '')).casefold()
 def classify(p,name):
     tags=p.get('categories_tags') or []
+    # Match common taxonomy families even when tags use singular or composite labels.
+    broad=[
+      ('お菓子・デザート',r'confiserie|confection|chocolate|sweet-snack|biscuit|cookie|candy|cake|snack|wafer|dessert|cracker|chips|crisps'),
+      ('アイス・冷凍食品',r'ice-cream|frozen|sorbet'),
+      ('酒類',r'alcoholic-beverage|beer|wine|sake|whisky|liqueur|spirits'),
+      ('飲料',r'beverage|juice|coffee|tea|soft-drink|mineral-water'),
+      ('乳製品・卵',r'dairy|dairies|milk|cheese|yogurt|yoghurt|butter|egg'),
+      ('調味料・油',r'condiment|seasoning|sauce|spice|vinegar|oil|dressing|mayonnaise'),
+      ('惣菜・即席食品',r'prepared|ready-meal|meal|soup|instant|sandwich|pizza'),
+      ('肉・魚・加工品',r'meat|poultry|fish|seafood|sausage|ham|bacon'),
+      ('主食・麺・パン',r'bread|pasta|noodle|rice|cereal|flour|grain'),
+      ('野菜・果物・豆類',r'vegetable|fruit|legume|pulse|nut|seed|mushroom|tofu|seaweed')]
+    # Avoid broad ancestors until after specific tag and name matching.
     # Specific taxonomy tags first, ignoring broad ancestors when possible.
     for tag in reversed(tags):
         t=norm(tag).split(':',1)[-1]
@@ -24,6 +37,23 @@ def classify(p,name):
             if re.search(r'^(?:'+pattern+r')(?:$|-)',t):return cat,'taxonomy'
     names=' '.join(norm(p.get(k)) for k in ('product_name_ja','product_name','product_name_en','generic_name_ja','generic_name','generic_name_en'))+' '+norm(name)
     for cat,_,pattern in RULES:
+        if re.search(pattern,names):return cat,'name'
+    for tag in reversed(tags):
+        t=norm(tag).split(':',1)[-1]
+        if t in ('plant-based-foods-and-beverages','plant-based-foods','foods','cereals-and-potatoes'):continue
+        for cat,pattern in broad:
+            if cat=='酒類' and 'non-alcoholic' in t:continue
+            if re.search(r'(?:^|-)('+pattern+r')(?:s|$|-)',t):return cat,'taxonomy'
+    extra=[
+      ('お菓子・デザート',r'菓子|饅頭|まんじゅう|どら焼|餅菓子|ゼリー|キャラメル|ポッキー|じゃがりこ|ハイチュウ|キットカット|おかき|あられ|グラノーラバー|もち菓子|カステラ|ワッフル|マシュマロ|クレープ|バウム|タルト|糖果|饼干|巧克力|과자|초콜릿|gâteau|biscotto|galleta|caramel|gummy|pretzel|nougat|mochi|dorayaki|pocky'),
+      ('飲料',r'お茶|珈琲|ミルクティー|抹茶ラテ|カフェラテ|飲む|サイダー|ポカリ|アクエリアス|飲品|果汁|飲料|咖啡|음료|커피|녹차|boisson|té verde|matcha latte|kombucha|espresso'),
+      ('主食・麺・パン',r'ラーメン|焼そば|焼きそば|焼きうどん|中華麺|袋麺|つけ麺|米粉|強力粉|薄力粉|もち米|餅米|雑穀|食パン|ロールパン|麵|面条|米饭|麵包|面包|라면|국수|빵|udon|soba|somen|yakisoba|baguette|croissant|farine'),
+      ('調味料・油',r'つゆ|たれ|タレ|ぽん酢|ポン酢|めんつゆ|白だし|鰹節|胡椒|こしょう|七味|わさび|からし|山椒|ラー油|酢|味付けの素|调味|醬油|酱油|간장|고추장|ponzu|shoyu|mirin|wasabi|sesame oil'),
+      ('惣菜・即席食品',r'おでん|鍋の素|炊き込みご飯の素|お茶漬け|麻婆|シチュー|雑炊|リゾット|ミートボール|ハンバーグ|焼き鳥|肉まん|春巻|コロッケ|볶음|만두|gyoza|shumai|tempura|risotto'),
+      ('肉・魚・加工品',r'鶏むね|ささみ|豚バラ|豚ロース|牛バラ|鯖|鰯|鰹|鯛|鰻|うなぎ|しらす|かに|カニ|えび|エビ|海老|いか|イカ|たこ|タコ|貝柱|明太子|たらこ|さつま揚げ|魚肉|鱼|鸡肉|猪肉|牛肉|생선|참치|shrimp|prawn|sardine|mackerel|octopus|squid'),
+      ('乳製品・卵',r'乳飲料|発酵乳|脱脂粉乳|粉ミルク|カマンベール|モッツァレラ|クリームチーズ|酸奶|奶酪|우유|치즈|yaourt|kefir|mozzarella'),
+      ('野菜・果物・豆類',r'枝豆|厚揚げ|油揚げ|こんにゃく|蒟蒻|ひじき|昆布|もずく|椎茸|しいたけ|梅干|漬物|たくあん|キムチ|ピクルス|アーモンド|くるみ|落花生|胡桃|豆腐|蔬菜|김치|두부|edamame|natto|kimchi|pickles|almond|walnut|peanut')]
+    for cat,pattern in extra:
         if re.search(pattern,names):return cat,'name'
     desc=' '.join(norm(p.get(k)) for k in ('categories','categories_hierarchy','generic_name','generic_name_ja'))
     for cat,tag,pattern in RULES:

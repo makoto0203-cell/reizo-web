@@ -16,7 +16,7 @@ jobs:
           CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           python3 - <<'PY'
-          import os,json,urllib.request,time
+          import os,json,urllib.request,urllib.error,time
           def api(path,body=None):
               req=urllib.request.Request('https://api.cloudflare.com/client/v4'+path,data=json.dumps(body).encode() if body else None,headers={'Authorization':'Bearer '+os.environ['CF_TOKEN'],'Content-Type':'application/json'})
               with urllib.request.urlopen(req,timeout=30) as r:d=json.load(r)
@@ -29,14 +29,17 @@ jobs:
           product=query('SELECT jan,name,category FROM public_products WHERE jan NOT IN (SELECT jan FROM products) ORDER BY jan LIMIT 1')[0]
           print('Public product count:',count,flush=True)
           print('Test JAN:',product['jan'],flush=True)
-          for i in range(12):
+          for i in range(6):
               try:
                   with urllib.request.urlopen('https://reizo-v2.pages.dev/api/products?jan='+product['jan'],timeout=15) as r:d=json.load(r)
                   with urllib.request.urlopen('https://reizo-v2.pages.dev/api/public-products',timeout=15) as r:e=json.load(r)
+                  print('Lookup source:',d.get('source'),'product matches:',d.get('product')==product,'export license:',e.get('license'),flush=True)
                   if d.get('source')=='openfoodfacts' and d.get('product')==product and e.get('license')=='ODbL 1.0' and any(x['jan']==product['jan'] for x in e['products']):
                       print('LIVE API VERIFIED:',json.dumps(product,ensure_ascii=False),flush=True)
                       break
-              except Exception:pass
+              except urllib.error.HTTPError as exc:
+                  print('HTTP',exc.code,exc.url,exc.read(350).decode(errors='replace'),flush=True)
+              except Exception as exc:print(type(exc).__name__,str(exc)[:300],flush=True)
               time.sleep(10)
           else:raise SystemExit('Live deployment not verified')
           PY
