@@ -27,17 +27,18 @@ export class Scanner {
     hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
       ZXing.BarcodeFormat.EAN_13,
       ZXing.BarcodeFormat.EAN_8,
+      ZXing.BarcodeFormat.UPC_A,
     ]);
     hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
 
-    this.reader = new ZXing.BrowserMultiFormatReader(hints, 200);
+    this.reader = new ZXing.BrowserMultiFormatReader(hints, 250);
 
     const constraints = {
       audio: false,
       video: {
         facingMode: { ideal: "environment" },
-        width: { ideal: 1280 },
-        height: { ideal: 720 },
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
       },
     };
 
@@ -45,6 +46,18 @@ export class Scanner {
       await this.reader.decodeFromConstraints(constraints, this.video, (result) => {
         if (result) this._handle(result.getText());
       });
+      const track = this.video.srcObject?.getVideoTracks?.()[0];
+      if (track) {
+        try {
+          const capabilities = track.getCapabilities?.();
+          if (capabilities?.focusMode?.includes("continuous") && track.applyConstraints) {
+            await track.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+          }
+        } catch (err) {
+          console.warn("Optional focus adjustment failed", err);
+        }
+        console.info("REIZO camera settings", track.getSettings?.());
+      }
     } catch (err) {
       this.stop();
       throw err;
