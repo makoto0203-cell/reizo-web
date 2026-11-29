@@ -12,7 +12,7 @@ concurrency:
 jobs:
   classify:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 180
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -47,7 +47,9 @@ jobs:
       - name: Retrieve official metadata and classify
         run: |
           curl --fail --location --retry 2 'https://huggingface.co/datasets/openfoodfacts/openfoodfacts-jsonl-export/resolve/main/openfoodfacts-products.jsonl.gz' -o /tmp/off.jsonl.gz
-          python3 scripts/classify_public.py /tmp/off.jsonl.gz existing.json categories.sql categories.json
+          python3 -m pip install --quiet "torch" --index-url https://download.pytorch.org/whl/cpu
+          python3 -m pip install --quiet "transformers>=4.45,<5" sentencepiece protobuf
+          PYTHONPATH=scripts python3 scripts/classify_semantic.py
           python3 - <<'PY'
           import sqlite3,json
           d=sqlite3.connect(':memory:')
@@ -55,7 +57,7 @@ jobs:
           rows=json.load(open('existing.json'))
           d.executemany('INSERT INTO public_products VALUES (?,?,?)',[(r['jan'],r['name'],r['category']) for r in rows])
           d.executescript(open('categories.sql').read())
-          assert d.execute("SELECT COUNT(*) FROM public_products WHERE category IS NULL OR category=''").fetchone()[0]==0
+          assert d.execute("SELECT COUNT(*) FROM public_products WHERE category IS NULL OR category='' OR category='未分類'").fetchone()[0]==0
           assert d.execute('SELECT COUNT(*) FROM public_products').fetchone()[0]==len(rows)
           PY
       - uses: actions/upload-artifact@v4
@@ -70,5 +72,7 @@ jobs:
         run: |
           npx --yes wrangler@4 d1 execute reizo-products --remote --file=categories.sql
           npx --yes wrangler@4 d1 execute reizo-products --remote --command="SELECT category, COUNT(*) AS n FROM public_products GROUP BY category ORDER BY n DESC"
+          npx --yes wrangler@4 d1 execute reizo-products --remote --command="SELECT COUNT(*) AS unclassified FROM public_products WHERE category IS NULL OR category IN ('','未分類')" --json > final-count.json
+          python3 -c 'import json; assert json.load(open("final-count.json"))[0]["results"][0]["unclassified"] == 0; print("FINAL VERIFIED: unclassified 0")'
 
 # Second-pass expanded taxonomy and multilingual matching.
