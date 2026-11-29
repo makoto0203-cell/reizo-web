@@ -1,0 +1,43 @@
+name: Import REIZO public products
+on:
+  push:
+    branches: [reizo-v2]
+    paths: ['.github/workflows/import-public-products.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reizo-public-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download official dataset and extract
+        run: |
+          curl --fail --location --retry 2 'https://huggingface.co/datasets/openfoodfacts/openfoodfacts-jsonl-export/resolve/main/openfoodfacts-products.jsonl.gz' -o /tmp/off.jsonl.gz
+          python3 scripts/import_off.py /tmp/off.jsonl.gz seed.sql --limit 10000
+          python3 - <<'PY'
+          import sqlite3
+          d=sqlite3.connect(':memory:')
+          d.executescript(open('seed.sql').read())
+          n=d.execute('select count(*) from public_products').fetchone()[0]
+          assert 0<n<=10000
+          print('Validated public dataset:',n)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-food-facts-japan-odbl
+          path: |
+            seed.sql
+            scripts/OFF-IMPORT.md
+          retention-days: 90
+      - name: Import into existing D1 and verify
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 d1 execute reizo-products --remote --file=seed.sql
+          npx --yes wrangler@4 d1 execute reizo-products --remote --command="SELECT COUNT(*) AS public_count FROM public_products"
