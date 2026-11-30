@@ -1,0 +1,45 @@
+name: Japan product evidence followup
+on:
+  push:
+    branches: [reizo-v2]
+    paths: ['.github/workflows/japan-evidence-followup.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: reizo-public-import
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: review-evidence-odbl
+          run-id: 46339286186
+          github-token: ${{ github.token }}
+          path: prior
+      - name: Validate evidence rules
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          from japan_followup import classify
+          assert classify('い・ろ・は・す',[])=='飲料'
+          assert classify('社長のこだわりカフェオレ',[])=='飲料'
+          assert classify('カフェオレクッキー',[]) is None
+          assert classify('不明',[]) is None
+          assert classify('不明',[{'categories_tags':['en:spring-waters']}])=='飲料'
+          PY
+      - run: PYTHONPATH=scripts python scripts/japan_followup.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: japan-followup-odbl
+          path: japan-followup.json
