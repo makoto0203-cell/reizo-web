@@ -1,0 +1,42 @@
+[
+  {
+    "jan": "4903101303734",
+    "old": "山菜五目",
+    "name": "ヤマモリ 山菜五目釜めしの素 240g",
+    "category": "調味料・油",
+    "source": "https://www.askul.co.jp/p/U895501/",
+    "status": "correction_pending"
+  },
+  {
+    "jan": "4993360018029",
+    "old": "博多 一幸舎",
+    "name": "味蔵 博多一幸舎ラーメン 1食 136g",
+    "category": "主食・麺・パン",
+    "source": "https://store.shopping.yahoo.co.jp/nipponmarche/4993360018029.html",
+    "status": "correction_pending"
+  },
+  {
+    "jan": "4901810142484",
+    "status": "retry",
+    "date": "2026-11-30",
+    "reason": "Search did not return exact match in batch"
+  },
+  {
+    "jan": "4589859284060",
+    "status": "retry",
+    "date": "2026-11-30",
+    "reason": "Search did not return exact match in batch"
+  },
+  {
+    "jan": "4514603417814",
+    "status": "retry",
+    "date": "2026-11-30",
+    "reason": "Search did not return exact match in batch"
+  },
+  {
+    "jan": "4954222239167",
+    "status": "retry",
+    "date": "2026-11-30",
+    "reason": "Search did not return exact match in batch"
+  }
+]
