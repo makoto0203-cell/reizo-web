@@ -1,0 +1,31 @@
+name: Apply remaining review batch 001
+on:
+  push:
+    branches: [reizo-v2]
+    paths: ['data/remaining-review-001.json','.github/workflows/remaining-review-001.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: reizo-public-import
+  cancel-in-progress: false
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          name: reizo-unclassified
+          run-id: 46375191825
+          github-token: ${{ github.token }}
+          path: prior
+      - run: PYTHONPATH=scripts python scripts/apply_remaining_review_001.py
