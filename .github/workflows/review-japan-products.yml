@@ -1,0 +1,47 @@
+name: Prioritize Japan product review
+on:
+  push:
+    branches: [reizo-v2]
+    paths: ['.github/workflows/review-japan-products.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: reizo-public-import
+  cancel-in-progress: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PYTHONUNBUFFERED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Test strict evidence rules
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          from review_japan import evidence
+          assert evidence({},'Burrata')[0]=='乳製品・卵'
+          assert evidence({},'絹とうふ')[0]=='野菜・果物・豆類'
+          assert evidence({},'Coca-Cola')[0]=='飲料'
+          assert evidence({},'unknown','milk') is None
+          assert evidence({'categories_tags':['en:beers']},'milk') is None
+          assert evidence({},'Nissin') is None
+          PY
+      - name: Group origins and classify Japan candidates
+        run: |
+          curl --fail --location --retry 2 'https://huggingface.co/datasets/openfoodfacts/openfoodfacts-jsonl-export/resolve/main/openfoodfacts-products.jsonl.gz' -o /tmp/off.jsonl.gz
+          PYTHONPATH=scripts python scripts/review_japan.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: review-evidence-odbl
+          path: |
+            review-analysis.json
+            japan-groups.json
+          if-no-files-found: ignore
