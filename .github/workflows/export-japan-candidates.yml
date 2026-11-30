@@ -1,0 +1,45 @@
+name: Export remaining Japan candidates
+on:
+  push:
+    branches: [reizo-v2]
+    paths: ['.github/workflows/export-japan-candidates.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          PYTHONPATH=scripts python - <<'PY'
+          from review_japan import api,ROOT
+          import json,csv
+          db=next(d for d in api(ROOT+'?name=reizo-products') if d['name']=='reizo-products')
+          path=ROOT+'/'+db['uuid']+'/query'
+          rows=[]
+          last=''
+          while True:
+            r=api(path,{'sql':"SELECT jan,name,category FROM public_products WHERE category='要確認' AND jan>? ORDER BY jan LIMIT 500",'params':[last]})[0]['results']
+            if not r:break
+            rows.extend(r)
+            last=r[-1]['jan']
+          count=api(path,{'sql':"SELECT COUNT(*) AS n FROM public_products WHERE category='要確認'"})[0]['results'][0]['n']
+          assert len(rows)==count
+          with open('unclassified.json','w',encoding='utf-8') as f:json.dump(rows,f,ensure_ascii=False)
+          with open('unclassified.csv','w',encoding='utf-8-sig',newline='') as f:
+            w=csv.writer(f);w.writerow(['No','JAN','商品名','現カテゴリー','新カテゴリー','検索根拠URL','補足']);w.writerows((i,r['jan'],r['name'],r['category'],'','','') for i,r in enumerate(rows,1))
+          import re
+          candidates=[r for r in rows if str(r['jan']).startswith(('45','49')) or re.search(r'[ぁ-ゖァ-ヺ]',r['name'] or '')]
+          with open('japan-candidates.csv','w',encoding='utf-8-sig',newline='') as f:
+            w=csv.writer(f);w.writerow(['No','JAN','商品名','抽出根拠','新カテゴリー','補足']);w.writerows((i,r['jan'],r['name'],' / '.join(([ '日本GS1接頭辞'] if str(r['jan']).startswith(('45','49')) else [])+(['日本語表記'] if re.search(r'[ぁ-ゖァ-ヺ]',r['name'] or '') else [])),'','') for i,r in enumerate(candidates,1))
+          print('EXPORTED',count,'JAPAN CANDIDATES',len(candidates))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reizo-japan-candidates
+          path: |
+            japan-candidates.csv
