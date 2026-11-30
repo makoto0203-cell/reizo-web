@@ -1,0 +1,38 @@
+[
+  {
+    "jan": "4511413406694",
+    "old": "DHCプロテインbody",
+    "name": "DHC プロティンダイエット 美Body チョコ味 300g",
+    "category": "健康食品",
+    "source": "https://www.cainz.com/g/4511413406694.html",
+    "status": "correction_pending"
+  },
+  {
+    "jan": "4514603347418",
+    "old": "ウイルキンソンタンサンれもんWilkinson",
+    "name": "アサヒ飲料 ウィルキンソン タンサン レモン 500ml",
+    "category": "飲料",
+    "source": "https://www.tajimaya-cc.net/products/3173",
+    "status": "correction_pending"
+  },
+  {
+    "jan": "4901810142484",
+    "status": "retry",
+    "reason": "No exact match returned in search"
+  },
+  {
+    "jan": "4589859284060",
+    "status": "retry",
+    "reason": "No exact match returned in search"
+  },
+  {
+    "jan": "4514603417814",
+    "status": "retry",
+    "reason": "No exact match returned in search"
+  },
+  {
+    "jan": "4954222239167",
+    "status": "retry",
+    "reason": "No exact match returned in search"
+  }
+]
