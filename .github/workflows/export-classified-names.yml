@@ -1,0 +1,19 @@
+name: Export classified name inventory
+on:
+  push:
+    branches: [reizo-v2]
+    paths: ['.github/workflows/export-classified-names.yml']
+  workflow_dispatch:
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: PYTHONPATH=scripts python scripts/export_classified_names.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: classified-name-inventory
+          path: classified-name-inventory.json
